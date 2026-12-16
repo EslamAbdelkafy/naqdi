@@ -90,8 +90,31 @@ jobs:
             echo "::error::Failed to prepare debug.keystore."
             exit 1
           fi
+
+          if ! LC_ALL=C keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+            echo "Alias 'androiddebugkey' not found directly in debug.keystore; normalizing PrivateKeyEntry alias..."
+            SRC_ALIAS=$(LC_ALL=C keytool -list -v -keystore debug.keystore -storepass android | awk '/^Alias name: /{alias=substr($0, 13)} /^Entry type: PrivateKeyEntry/{print alias; exit}')
+            if [ -z "$SRC_ALIAS" ]; then
+              echo "::error::No PrivateKeyEntry found in debug.keystore."
+              LC_ALL=C keytool -list -keystore debug.keystore -storepass android || true
+              exit 1
+            fi
+            mv debug.keystore debug.keystore.raw
+            LC_ALL=C keytool -importkeystore \
+              -srckeystore debug.keystore.raw \
+              -srcstorepass android \
+              -srckeypass android \
+              -srcalias "$SRC_ALIAS" \
+              -destkeystore debug.keystore \
+              -deststoretype PKCS12 \
+              -deststorepass android \
+              -destalias androiddebugkey \
+              -destkeypass android
+            rm -f debug.keystore.raw
+          fi
+
           echo "debug.keystore is ready and verified. Active signing fingerprints:"
-          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:' || true
+          LC_ALL=C keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:'
 
       - name: 6. Verify Gradle Wrapper & Grant Execute Permission
         run: |
