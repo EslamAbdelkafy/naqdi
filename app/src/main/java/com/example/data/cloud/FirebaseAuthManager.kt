@@ -165,8 +165,8 @@ class FirebaseAuthManager(private val appContext: Context) {
                     rawMsg.contains("blocked", ignoreCase = true)
 
             if (isConfigOrReauthAbort) {
-                val shaHintAr = if (installedSha1.isNotEmpty()) "\nبصمة SHA-1 لهذه النسخة: $installedSha1" else ""
-                val shaHintEn = if (installedSha1.isNotEmpty()) "\nThis APK SHA-1: $installedSha1" else ""
+                val shaHintAr = if (installedSha1.isNotEmpty()) "\nبصمة SHA-1 لهذه النسخة:\n\u2066$installedSha1\u2069" else ""
+                val shaHintEn = if (installedSha1.isNotEmpty()) "\nThis APK SHA-1:\n\u2066$installedSha1\u2069" else ""
                 GoogleSignInOutcome.Error(
                     messageAr = "رفضت خدمات Google إتمام الدخول (تطابق بصمة التوقيع SHA-1 أو إعدادات OAuth). أضف بصمة هذه النسخة في Firebase أو استخدم نفس مفتاح التوقيع الثابت.$shaHintAr",
                     messageEn = "Google Play Services aborted sign-in (SHA-1 mismatch or OAuth config). Add this APK's SHA-1 in Firebase Console or use a fixed signing keystore.$shaHintEn"
@@ -176,8 +176,8 @@ class FirebaseAuthManager(private val appContext: Context) {
             }
         } catch (e: NoCredentialException) {
             val installedSha1 = getInstalledApkSha1()
-            val shaHintAr = if (installedSha1.isNotEmpty()) "\nSHA-1: $installedSha1" else ""
-            val shaHintEn = if (installedSha1.isNotEmpty()) "\nSHA-1: $installedSha1" else ""
+            val shaHintAr = if (installedSha1.isNotEmpty()) "\nSHA-1:\n\u2066$installedSha1\u2069" else ""
+            val shaHintEn = if (installedSha1.isNotEmpty()) "\nSHA-1:\n\u2066$installedSha1\u2069" else ""
             Log.e(TAG, "NoCredentialException: ${e.errorMessage}, sha1=$installedSha1", e)
             GoogleSignInOutcome.Error(
                 messageAr = "تعذر العثور على بيانات تسجيل الدخول. تأكد من تسجيل تطبيق Android (com.naqdi.app) وبصمة SHA-1 في Firebase Console، ووجود حساب Google فعّال على الجهاز.$shaHintAr",
