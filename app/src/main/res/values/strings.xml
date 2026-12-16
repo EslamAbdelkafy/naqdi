@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Naqdi</string>
+    <string name="shortcut_expense_short">+ Add Expense</string>
+    <string name="shortcut_expense_long">+ Record New Expense</string>
+    <string name="shortcut_income_short">+ Add Income</string>
+    <string name="shortcut_income_long">+ Record New Income</string>
+    <string name="shortcut_transfer_short">Quick Transfer</string>
+    <string name="shortcut_transfer_long">Transfer Between Accounts</string>
+</resources>

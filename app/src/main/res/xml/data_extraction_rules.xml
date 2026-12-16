@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+   Sample data extraction rules file; uncomment and customize as necessary.
+   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
+   for details.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="naqdi_room.db" />
+        <exclude domain="database" path="naqdi_room.db-wal" />
+        <exclude domain="database" path="naqdi_room.db-shm" />
+        <exclude domain="file" path="naqdi_attachments" />
+        <exclude domain="file" path="autobackups" />
+        <exclude domain="file" path="sms_raw_vault.json" />
+        <exclude domain="file" path="sms_pending_queue.json" />
+        <exclude domain="file" path="sms_seen_fingerprints.json" />
+        <exclude domain="file" path="sms_bank_registry.json" />
+        <exclude domain="sharedpref" path="hesabaty_prefs.xml" />
+        <exclude domain="sharedpref" path="hesabaty_sms_prefs.xml" />
+        <exclude domain="sharedpref" path="hesabaty_reminders.xml" />
+        <exclude domain="sharedpref" path="naqdi_backup_prefs.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="naqdi_room.db" />
+        <exclude domain="database" path="naqdi_room.db-wal" />
+        <exclude domain="database" path="naqdi_room.db-shm" />
+        <exclude domain="file" path="naqdi_attachments" />
+        <exclude domain="file" path="autobackups" />
+        <exclude domain="file" path="sms_raw_vault.json" />
+        <exclude domain="file" path="sms_pending_queue.json" />
+        <exclude domain="file" path="sms_seen_fingerprints.json" />
+        <exclude domain="file" path="sms_bank_registry.json" />
+        <exclude domain="sharedpref" path="hesabaty_prefs.xml" />
+        <exclude domain="sharedpref" path="hesabaty_sms_prefs.xml" />
+        <exclude domain="sharedpref" path="hesabaty_reminders.xml" />
+        <exclude domain="sharedpref" path="naqdi_backup_prefs.xml" />
+    </device-transfer>
+</data-extraction-rules>

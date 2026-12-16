@@ -1,0 +1,6 @@
+{
+  "name": "Naqdi",
+  "description": "Personal finance, multi-account, debt, savings goals, and customer ledger application with Arabic RTL and English LTR support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

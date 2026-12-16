@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+   Sample backup rules file; uncomment and customize as necessary.
+   See https://developer.android.com/guide/topics/data/autobackup
+   for details.
+   Note: This file is ignored for devices older than API 31
+   See https://developer.android.com/about/versions/12/backup-restore
+-->
+<full-backup-content>
+    <exclude domain="database" path="naqdi_room.db" />
+    <exclude domain="database" path="naqdi_room.db-wal" />
+    <exclude domain="database" path="naqdi_room.db-shm" />
+    <exclude domain="file" path="naqdi_attachments" />
+    <exclude domain="file" path="autobackups" />
+    <exclude domain="file" path="sms_raw_vault.json" />
+    <exclude domain="file" path="sms_pending_queue.json" />
+    <exclude domain="file" path="sms_seen_fingerprints.json" />
+    <exclude domain="file" path="sms_bank_registry.json" />
+    <exclude domain="sharedpref" path="hesabaty_prefs.xml" />
+    <exclude domain="sharedpref" path="hesabaty_sms_prefs.xml" />
+    <exclude domain="sharedpref" path="hesabaty_reminders.xml" />
+    <exclude domain="sharedpref" path="naqdi_backup_prefs.xml" />
+</full-backup-content>

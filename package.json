@@ -1,0 +1,15 @@
+{
+  "name": "naqdi-android-preview",
+  "version": "3.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node preview-server.mjs",
+    "start": "node preview-server.mjs",
+    "build": "bash gradlew assembleDebug && mkdir -p .build-outputs && cp app/build/outputs/apk/debug/app-debug.apk .build-outputs/app-debug.apk",
+    "lint": "bash gradlew testDebugUnitTest"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "eslint": "^10.15.0"
+  }
+}

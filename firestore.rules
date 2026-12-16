@@ -1,0 +1,992 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 4.1: Global Safety Net (Default Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 3: Global Hardened Primitives
+    // -------------------------------------------------------------------------
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidNum(val) {
+      return val is int || val is float;
+    }
+
+    function isValidStringList(val, maxItems) {
+      return val is list &&
+        val.size() <= maxItems &&
+        (val.size() == 0 || (val[0] is string && val[0].size() <= 128));
+    }
+
+    // Pillar 1: Master Gate parent existence & ownership lookups
+    function userDocOwned(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    function accountDocOwned(userId, accountId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/accounts/$(accountId)) &&
+        get(/databases/$(database)/documents/users/$(userId)/accounts/$(accountId)).data.ownerId == request.auth.uid;
+    }
+
+    function customerDocOwned(userId, accountId, customerId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/accounts/$(accountId)/customers/$(customerId)) &&
+        get(/databases/$(database)/documents/users/$(userId)/accounts/$(accountId)/customers/$(customerId)).data.ownerId == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // Pillar 2: Standalone Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'cur', 'autoBackupMode', 'darkMode', 'lang',
+          'hideBalances', 'seenM', 'schemaVersion', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'email', 'displayName', 'cur', 'autoBackupMode',
+          'darkMode', 'themeMode', 'lang', 'hideBalances', 'seenM', 'schemaVersion',
+          'balAccountOrder', 'rejectedSenderBindings', 'mtInstalledAt',
+          'mtMigratedV1', 'lastSyncedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        (!('email' in data) || isValidStr(data.email, 256)) &&
+        (!('displayName' in data) || isValidStr(data.displayName, 128)) &&
+        isValidStr(data.cur, 128) &&
+        data.autoBackupMode in ['daily', 'weekly', 'on_change', 'off'] &&
+        data.darkMode is bool &&
+        (!('themeMode' in data) || data.themeMode in ['system', 'light', 'dark']) &&
+        data.lang in ['ar', 'en'] &&
+        data.hideBalances is bool &&
+        data.seenM is bool &&
+        data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 10 &&
+        (!('balAccountOrder' in data) || isValidStringList(data.balAccountOrder, 100)) &&
+        (!('rejectedSenderBindings' in data) || isValidStringList(data.rejectedSenderBindings, 200)) &&
+        (!('mtInstalledAt' in data) || (data.mtInstalledAt is int && data.mtInstalledAt >= 0)) &&
+        (!('mtMigratedV1' in data) || data.mtMigratedV1 is bool) &&
+        (!('lastSyncedAt' in data) || (data.lastSyncedAt is int && data.lastSyncedAt >= 0)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCategoryDoc(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'kind', 'name', 'color', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'kind', 'name', 'color', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.kind in ['expense', 'income'] &&
+        isValidStr(data.name, 60) && data.name.size() > 0 &&
+        isValidStr(data.color, 16) &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 5000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuickTemplateDoc(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'cat', 'amount', 'type', 'accountId', 'icon', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'name', 'cat', 'amount', 'type', 'accountId', 'icon', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidStr(data.name, 80) && data.name.size() > 0 &&
+        isValidStr(data.cat, 60) &&
+        isValidNum(data.amount) && data.amount >= 0 &&
+        data.type in ['expense', 'income'] &&
+        isValidStr(data.accountId, 128) &&
+        isValidStr(data.icon, 32) &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 5000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDashSectionDoc(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'label', 'visible', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'label', 'visible', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidStr(data.label, 100) &&
+        data.visible is bool &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAccountDoc(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'budget', 'carry', 'arch', 'deleted',
+          'accountType', 'last4', 'maskedIdentifier', 'smsSyncEnabled',
+          'autoReconcile', 'accountCreatedAtMs', 'rbIsActive', 'rbBaselineAmount',
+          'rbEffectiveTimestamp', 'rbEffectiveDate', 'rbSource', 'rbSourceFingerprint',
+          'limits', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'name', 'budget', 'carry', 'arch', 'deleted', 'deletedAt',
+          'accountType', 'bankId', 'institutionId', 'senderId', 'last4',
+          'maskedIdentifier', 'smsSyncEnabled', 'autoReconcile', 'accountCreatedAtMs',
+          'smsBalanceSnapshot', 'rbIsActive', 'rbBaselineAmount', 'rbEffectiveTimestamp',
+          'rbEffectiveDate', 'rbSource', 'rbSourceFingerprint', 'limits',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidStr(data.name, 120) && data.name.size() > 0 &&
+        isValidNum(data.budget) &&
+        data.carry is bool &&
+        data.arch is bool &&
+        data.deleted is bool &&
+        (!('deletedAt' in data) || (data.deletedAt is int && data.deletedAt >= 0)) &&
+        data.accountType in ['manual', 'bank_wallet'] &&
+        (!('bankId' in data) || isValidStr(data.bankId, 64)) &&
+        (!('institutionId' in data) || isValidStr(data.institutionId, 64)) &&
+        (!('senderId' in data) || isValidStr(data.senderId, 64)) &&
+        isValidStr(data.last4, 16) &&
+        isValidStr(data.maskedIdentifier, 64) &&
+        data.smsSyncEnabled is bool &&
+        data.autoReconcile is bool &&
+        data.accountCreatedAtMs is int && data.accountCreatedAtMs >= 0 &&
+        (!('smsBalanceSnapshot' in data) || isValidNum(data.smsBalanceSnapshot)) &&
+        data.rbIsActive is bool &&
+        isValidNum(data.rbBaselineAmount) &&
+        data.rbEffectiveTimestamp is int && data.rbEffectiveTimestamp >= 0 &&
+        isValidStr(data.rbEffectiveDate, 16) &&
+        isValidStr(data.rbSource, 32) &&
+        isValidStr(data.rbSourceFingerprint, 128) &&
+        data.limits is map && data.limits.size() <= 100 &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 5000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransactionDoc(data, userId, accountId) {
+      return data.keys().hasAll([
+          'ownerId', 'accountId', 'type', 'cat', 'amount', 'date', 'note', 'auto',
+          'createdAtMs', 'dir', 'transferScope', 'transferId', 'toAcc', 'toAccId',
+          'toAccName', 'fromAcc', 'fromAccId', 'fromAccName', 'externalParty',
+          'feeTxId', 'splitGroupId', 'feeApplied', 'smsFingerprint', 'smsSource',
+          'mtSyncId', 'attachmentCount', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'accountId', 'type', 'cat', 'amount', 'date', 'note', 'auto',
+          'createdAtMs', 'dir', 'transferScope', 'transferId', 'toAcc', 'toAccId',
+          'toAccName', 'fromAcc', 'fromAccId', 'fromAccName', 'externalParty',
+          'feeTxId', 'splitGroupId', 'splitTotal', 'kind', 'feeApplied',
+          'smsFingerprint', 'smsSource', 'mtSyncId', 'attachmentCount',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.accountId) &&
+        data.accountId == accountId &&
+        data.type in ['expense', 'income', 'transfer'] &&
+        isValidStr(data.cat, 80) &&
+        isValidNum(data.amount) &&
+        isValidStr(data.date, 16) &&
+        isValidStr(data.note, 500) &&
+        data.auto is int && data.auto >= 0 && data.auto <= 1 &&
+        data.createdAtMs is int && data.createdAtMs >= 0 &&
+        isValidStr(data.dir, 16) &&
+        isValidStr(data.transferScope, 32) &&
+        isValidStr(data.transferId, 128) &&
+        isValidStr(data.toAcc, 128) &&
+        isValidStr(data.toAccId, 128) &&
+        isValidStr(data.toAccName, 120) &&
+        isValidStr(data.fromAcc, 128) &&
+        isValidStr(data.fromAccId, 128) &&
+        isValidStr(data.fromAccName, 120) &&
+        isValidStr(data.externalParty, 120) &&
+        isValidStr(data.feeTxId, 128) &&
+        isValidStr(data.splitGroupId, 128) &&
+        (!('splitTotal' in data) || isValidNum(data.splitTotal)) &&
+        (!('kind' in data) || isValidStr(data.kind, 32)) &&
+        isValidNum(data.feeApplied) &&
+        isValidStr(data.smsFingerprint, 128) &&
+        isValidStr(data.smsSource, 64) &&
+        isValidStr(data.mtSyncId, 128) &&
+        data.attachmentCount is int && data.attachmentCount >= 0 && data.attachmentCount <= 50 &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRecurringRuleDoc(data, userId, accountId) {
+      return data.keys().hasAll([
+          'ownerId', 'accountId', 'type', 'cat', 'amount', 'day', 'last', 'note',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'accountId', 'type', 'cat', 'amount', 'day', 'last', 'note',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.accountId) &&
+        data.accountId == accountId &&
+        data.type in ['expense', 'income'] &&
+        isValidStr(data.cat, 80) &&
+        isValidNum(data.amount) &&
+        data.day is int && data.day >= 1 && data.day <= 31 &&
+        isValidStr(data.last, 16) &&
+        isValidStr(data.note, 500) &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 5000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDebtDoc(data, userId, accountId) {
+      return data.keys().hasAll([
+          'ownerId', 'accountId', 'type', 'who', 'amount', 'paid', 'due',
+          'rem', 'note', 'done', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'accountId', 'type', 'who', 'amount', 'paid', 'due',
+          'rem', 'note', 'done', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.accountId) &&
+        data.accountId == accountId &&
+        data.type in ['on', 'for'] &&
+        isValidStr(data.who, 120) &&
+        isValidNum(data.amount) &&
+        isValidNum(data.paid) &&
+        isValidStr(data.due, 16) &&
+        data.rem is bool &&
+        isValidStr(data.note, 500) &&
+        data.done is bool &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavingsGoalDoc(data, userId, accountId) {
+      return data.keys().hasAll([
+          'ownerId', 'accountId', 'name', 'target', 'saved', 'deadline',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'accountId', 'name', 'target', 'saved', 'deadline',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.accountId) &&
+        data.accountId == accountId &&
+        isValidStr(data.name, 120) &&
+        isValidNum(data.target) &&
+        isValidNum(data.saved) &&
+        isValidStr(data.deadline, 16) &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCustomerDoc(data, userId, accountId) {
+      return data.keys().hasAll([
+          'ownerId', 'accountId', 'name', 'phone', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'accountId', 'name', 'phone', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.accountId) &&
+        data.accountId == accountId &&
+        isValidStr(data.name, 120) &&
+        isValidStr(data.phone, 32) &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCustomerEntryDoc(data, userId, accountId, customerId) {
+      return data.keys().hasAll([
+          'ownerId', 'accountId', 'customerId', 'type', 'amount', 'date', 'note',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'accountId', 'customerId', 'type', 'amount', 'date', 'note',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.accountId) &&
+        data.accountId == accountId &&
+        isValidId(data.customerId) &&
+        data.customerId == customerId &&
+        data.type in ['on', 'for'] &&
+        isValidNum(data.amount) &&
+        isValidStr(data.date, 16) &&
+        isValidStr(data.note, 500) &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAutoAdjustmentDoc(data, userId, accountId) {
+      return data.keys().hasAll([
+          'ownerId', 'accountId', 'date', 'delta', 'prevBalance', 'newBalance',
+          'smsFingerprint', 'reason', 'note', 'createdAtMs', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'accountId', 'date', 'delta', 'prevBalance', 'newBalance',
+          'smsFingerprint', 'reason', 'note', 'createdAtMs', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidId(data.accountId) &&
+        data.accountId == accountId &&
+        isValidStr(data.date, 16) &&
+        isValidNum(data.delta) &&
+        isValidNum(data.prevBalance) &&
+        isValidNum(data.newBalance) &&
+        isValidStr(data.smsFingerprint, 128) &&
+        isValidStr(data.reason, 64) &&
+        isValidStr(data.note, 500) &&
+        data.createdAtMs is int && data.createdAtMs >= 0 &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMtAccountDoc(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'bankId', 'name', 'senderId', 'last4', 'currency',
+          'openingBalance', 'accountCreatedAtMs', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'bankId', 'linkedAccId', 'name', 'senderId', 'last4', 'currency',
+          'openingBalance', 'accountCreatedAtMs', 'ignoredAlertTxId', 'sortOrder',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidStr(data.bankId, 64) &&
+        (!('linkedAccId' in data) || isValidStr(data.linkedAccId, 128)) &&
+        isValidStr(data.name, 120) &&
+        isValidStr(data.senderId, 64) &&
+        isValidStr(data.last4, 16) &&
+        isValidStr(data.currency, 16) &&
+        isValidNum(data.openingBalance) &&
+        data.accountCreatedAtMs is int && data.accountCreatedAtMs >= 0 &&
+        (!('ignoredAlertTxId' in data) || isValidStr(data.ignoredAlertTxId, 128)) &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 5000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMtTransactionDoc(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'mtAccId', 'dir', 'amount', 'feeApplied', 'ts', 'dateIso',
+          'note', 'fingerprint', 'source', 'mainTxId', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'mtAccId', 'dir', 'amount', 'feeApplied', 'ts', 'dateIso',
+          'note', 'bankBalance', 'fingerprint', 'source', 'mainTxId', 'sortOrder',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidStr(data.mtAccId, 128) &&
+        data.dir in ['in', 'out'] &&
+        isValidNum(data.amount) &&
+        isValidNum(data.feeApplied) &&
+        data.ts is int && data.ts >= 0 &&
+        isValidStr(data.dateIso, 16) &&
+        isValidStr(data.note, 500) &&
+        (!('bankBalance' in data) || isValidNum(data.bankBalance)) &&
+        isValidStr(data.fingerprint, 128) &&
+        isValidStr(data.source, 64) &&
+        isValidStr(data.mainTxId, 128) &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBankDoc(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'builtIn', 'boundSenders', 'kwCredit', 'kwDebit',
+          'kwTransfer', 'kwPayment', 'trusted', 'confirmedCount', 'currency',
+          'bankCreatedAtMs', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'name', 'builtIn', 'boundSenders', 'kwCredit', 'kwDebit',
+          'kwTransfer', 'kwPayment', 'trusted', 'confirmedCount', 'currency',
+          'bankCreatedAtMs', 'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidStr(data.name, 60) && data.name.size() > 0 &&
+        data.builtIn is bool &&
+        isValidStringList(data.boundSenders, 20) &&
+        isValidStringList(data.kwCredit, 20) &&
+        isValidStringList(data.kwDebit, 20) &&
+        isValidStringList(data.kwTransfer, 20) &&
+        isValidStringList(data.kwPayment, 20) &&
+        data.trusted is bool &&
+        data.confirmedCount is int && data.confirmedCount >= 0 && data.confirmedCount <= 5 &&
+        isValidStr(data.currency, 16) &&
+        data.bankCreatedAtMs is int && data.bankCreatedAtMs >= 0 &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCloudSnapshotDoc(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'label', 'accountCount', 'txCount', 'deviceName',
+          'syncedAtMs', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'label', 'accountCount', 'txCount', 'deviceName',
+          'syncedAtMs', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidStr(data.label, 120) &&
+        data.accountCount is int && data.accountCount >= 0 &&
+        data.txCount is int && data.txCount >= 0 &&
+        isValidStr(data.deviceName, 120) &&
+        data.syncedAtMs is int && data.syncedAtMs >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 6: Final Production Owner-Scoped Match Blocks
+    // -------------------------------------------------------------------------
+
+    match /users/{userId} {
+      // Pillar 6: PII strictly restricted to owner only; no blanket list on /users
+      allow get: if isOwner(userId) && isValidId(userId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'displayName', 'cur', 'autoBackupMode', 'darkMode', 'themeMode', 'lang',
+            'hideBalances', 'seenM', 'schemaVersion', 'balAccountOrder',
+            'rejectedSenderBindings', 'mtInstalledAt', 'mtMigratedV1',
+            'lastSyncedAt', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId) && resource != null && existing().ownerId == request.auth.uid;
+
+      match /categories/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(categoryId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(categoryId) &&
+          isValidCategoryDoc(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          userDocOwned(userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(categoryId) &&
+          isValidCategoryDoc(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'kind', 'name', 'color', 'sortOrder', 'updatedAt'
+            ])
+          ) &&
+          userDocOwned(userId);
+
+        allow delete: if isOwner(userId) && isValidId(categoryId) && resource != null && existing().ownerId == request.auth.uid;
+      }
+
+      match /templates/{templateId} {
+        allow get: if isOwner(userId) && isValidId(templateId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(templateId) &&
+          isValidQuickTemplateDoc(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          userDocOwned(userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(templateId) &&
+          isValidQuickTemplateDoc(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'cat', 'amount', 'type', 'accountId', 'icon', 'sortOrder', 'updatedAt'
+            ])
+          ) &&
+          userDocOwned(userId);
+
+        allow delete: if isOwner(userId) && isValidId(templateId) && resource != null && existing().ownerId == request.auth.uid;
+      }
+
+      match /dashSections/{sectionId} {
+        allow get: if isOwner(userId) && isValidId(sectionId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(sectionId) &&
+          isValidDashSectionDoc(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          userDocOwned(userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(sectionId) &&
+          isValidDashSectionDoc(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'label', 'visible', 'sortOrder', 'updatedAt'
+            ])
+          ) &&
+          userDocOwned(userId);
+
+        allow delete: if isOwner(userId) && isValidId(sectionId) && resource != null && existing().ownerId == request.auth.uid;
+      }
+
+      match /accounts/{accountId} {
+        allow get: if isOwner(userId) && isValidId(accountId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(accountId) &&
+          isValidAccountDoc(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          userDocOwned(userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(accountId) &&
+          isValidAccountDoc(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'budget', 'carry', 'arch', 'deleted', 'deletedAt',
+              'accountType', 'bankId', 'institutionId', 'senderId', 'last4',
+              'maskedIdentifier', 'smsSyncEnabled', 'autoReconcile', 'accountCreatedAtMs',
+              'smsBalanceSnapshot', 'rbIsActive', 'rbBaselineAmount', 'rbEffectiveTimestamp',
+              'rbEffectiveDate', 'rbSource', 'rbSourceFingerprint', 'limits',
+              'sortOrder', 'updatedAt'
+            ])
+          ) &&
+          userDocOwned(userId);
+
+        allow delete: if isOwner(userId) && isValidId(accountId) && resource != null && existing().ownerId == request.auth.uid;
+
+        match /transactions/{txId} {
+          allow get: if isOwner(userId) && isValidId(accountId) && isValidId(txId) && (resource == null || existing().ownerId == request.auth.uid);
+          allow list: if isOwner(userId) && isValidId(accountId) && existing().ownerId == request.auth.uid;
+
+          allow create: if isOwner(userId) &&
+            isValidId(accountId) &&
+            isValidId(txId) &&
+            isValidTransactionDoc(incoming(), userId, accountId) &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time &&
+            accountDocOwned(userId, accountId);
+
+          allow update: if isOwner(userId) &&
+            isValidId(accountId) &&
+            isValidId(txId) &&
+            isValidTransactionDoc(incoming(), userId, accountId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().accountId == existing().accountId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'type', 'cat', 'amount', 'date', 'note', 'auto', 'createdAtMs',
+                'dir', 'transferScope', 'transferId', 'toAcc', 'toAccId', 'toAccName',
+                'fromAcc', 'fromAccId', 'fromAccName', 'externalParty', 'feeTxId',
+                'splitGroupId', 'splitTotal', 'kind', 'feeApplied', 'smsFingerprint',
+                'smsSource', 'mtSyncId', 'attachmentCount', 'sortOrder', 'updatedAt'
+              ])
+            ) &&
+            accountDocOwned(userId, accountId);
+
+          allow delete: if isOwner(userId) && isValidId(accountId) && isValidId(txId) && resource != null && existing().ownerId == request.auth.uid;
+        }
+
+        match /recurringRules/{ruleId} {
+          allow get: if isOwner(userId) && isValidId(accountId) && isValidId(ruleId) && (resource == null || existing().ownerId == request.auth.uid);
+          allow list: if isOwner(userId) && isValidId(accountId) && existing().ownerId == request.auth.uid;
+
+          allow create: if isOwner(userId) &&
+            isValidId(accountId) &&
+            isValidId(ruleId) &&
+            isValidRecurringRuleDoc(incoming(), userId, accountId) &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time &&
+            accountDocOwned(userId, accountId);
+
+          allow update: if isOwner(userId) &&
+            isValidId(accountId) &&
+            isValidId(ruleId) &&
+            isValidRecurringRuleDoc(incoming(), userId, accountId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().accountId == existing().accountId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'type', 'cat', 'amount', 'day', 'last', 'note', 'sortOrder', 'updatedAt'
+              ])
+            ) &&
+            accountDocOwned(userId, accountId);
+
+          allow delete: if isOwner(userId) && isValidId(accountId) && isValidId(ruleId) && resource != null && existing().ownerId == request.auth.uid;
+        }
+
+        match /debts/{debtId} {
+          allow get: if isOwner(userId) && isValidId(accountId) && isValidId(debtId) && (resource == null || existing().ownerId == request.auth.uid);
+          allow list: if isOwner(userId) && isValidId(accountId) && existing().ownerId == request.auth.uid;
+
+          allow create: if isOwner(userId) &&
+            isValidId(accountId) &&
+            isValidId(debtId) &&
+            isValidDebtDoc(incoming(), userId, accountId) &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time &&
+            accountDocOwned(userId, accountId);
+
+          allow update: if isOwner(userId) &&
+            isValidId(accountId) &&
+            isValidId(debtId) &&
+            isValidDebtDoc(incoming(), userId, accountId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().accountId == existing().accountId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'type', 'who', 'amount', 'paid', 'due', 'rem', 'note', 'done', 'sortOrder', 'updatedAt'
+              ])
+            ) &&
+            accountDocOwned(userId, accountId);
+
+          allow delete: if isOwner(userId) && isValidId(accountId) && isValidId(debtId) && resource != null && existing().ownerId == request.auth.uid;
+        }
+
+        match /goals/{goalId} {
+          allow get: if isOwner(userId) && isValidId(accountId) && isValidId(goalId) && (resource == null || existing().ownerId == request.auth.uid);
+          allow list: if isOwner(userId) && isValidId(accountId) && existing().ownerId == request.auth.uid;
+
+          allow create: if isOwner(userId) &&
+            isValidId(accountId) &&
+            isValidId(goalId) &&
+            isValidSavingsGoalDoc(incoming(), userId, accountId) &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time &&
+            accountDocOwned(userId, accountId);
+
+          allow update: if isOwner(userId) &&
+            isValidId(accountId) &&
+            isValidId(goalId) &&
+            isValidSavingsGoalDoc(incoming(), userId, accountId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().accountId == existing().accountId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'name', 'target', 'saved', 'deadline', 'sortOrder', 'updatedAt'
+              ])
+            ) &&
+            accountDocOwned(userId, accountId);
+
+          allow delete: if isOwner(userId) && isValidId(accountId) && isValidId(goalId) && resource != null && existing().ownerId == request.auth.uid;
+        }
+
+        match /customers/{customerId} {
+          allow get: if isOwner(userId) && isValidId(accountId) && isValidId(customerId) && (resource == null || existing().ownerId == request.auth.uid);
+          allow list: if isOwner(userId) && isValidId(accountId) && existing().ownerId == request.auth.uid;
+
+          allow create: if isOwner(userId) &&
+            isValidId(accountId) &&
+            isValidId(customerId) &&
+            isValidCustomerDoc(incoming(), userId, accountId) &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time &&
+            accountDocOwned(userId, accountId);
+
+          allow update: if isOwner(userId) &&
+            isValidId(accountId) &&
+            isValidId(customerId) &&
+            isValidCustomerDoc(incoming(), userId, accountId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().accountId == existing().accountId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'name', 'phone', 'sortOrder', 'updatedAt'
+              ])
+            ) &&
+            accountDocOwned(userId, accountId);
+
+          allow delete: if isOwner(userId) && isValidId(accountId) && isValidId(customerId) && resource != null && existing().ownerId == request.auth.uid;
+
+          match /entries/{entryId} {
+            allow get: if isOwner(userId) && isValidId(accountId) && isValidId(customerId) && isValidId(entryId) && (resource == null || existing().ownerId == request.auth.uid);
+            allow list: if isOwner(userId) && isValidId(accountId) && isValidId(customerId) && existing().ownerId == request.auth.uid;
+
+            allow create: if isOwner(userId) &&
+              isValidId(accountId) &&
+              isValidId(customerId) &&
+              isValidId(entryId) &&
+              isValidCustomerEntryDoc(incoming(), userId, accountId, customerId) &&
+              incoming().createdAt == request.time &&
+              incoming().updatedAt == request.time &&
+              customerDocOwned(userId, accountId, customerId);
+
+            allow update: if isOwner(userId) &&
+              isValidId(accountId) &&
+              isValidId(customerId) &&
+              isValidId(entryId) &&
+              isValidCustomerEntryDoc(incoming(), userId, accountId, customerId) &&
+              incoming().ownerId == existing().ownerId &&
+              incoming().accountId == existing().accountId &&
+              incoming().customerId == existing().customerId &&
+              incoming().createdAt == existing().createdAt &&
+              incoming().updatedAt == request.time &&
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'type', 'amount', 'date', 'note', 'sortOrder', 'updatedAt'
+                ])
+              ) &&
+              customerDocOwned(userId, accountId, customerId);
+
+            allow delete: if isOwner(userId) && isValidId(accountId) && isValidId(customerId) && isValidId(entryId) && resource != null && existing().ownerId == request.auth.uid;
+          }
+        }
+
+        match /autoAdjustments/{adjId} {
+          allow get: if isOwner(userId) && isValidId(accountId) && isValidId(adjId) && (resource == null || existing().ownerId == request.auth.uid);
+          allow list: if isOwner(userId) && isValidId(accountId) && existing().ownerId == request.auth.uid;
+
+          allow create: if isOwner(userId) &&
+            isValidId(accountId) &&
+            isValidId(adjId) &&
+            isValidAutoAdjustmentDoc(incoming(), userId, accountId) &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time &&
+            accountDocOwned(userId, accountId);
+
+          allow update: if isOwner(userId) &&
+            isValidId(accountId) &&
+            isValidId(adjId) &&
+            isValidAutoAdjustmentDoc(incoming(), userId, accountId) &&
+            incoming().ownerId == existing().ownerId &&
+            incoming().accountId == existing().accountId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'date', 'delta', 'prevBalance', 'newBalance', 'smsFingerprint',
+                'reason', 'note', 'createdAtMs', 'sortOrder', 'updatedAt'
+              ])
+            ) &&
+            accountDocOwned(userId, accountId);
+
+          allow delete: if isOwner(userId) && isValidId(accountId) && isValidId(adjId) && resource != null && existing().ownerId == request.auth.uid;
+        }
+      }
+
+      match /mtAccounts/{mtAccId} {
+        allow get: if isOwner(userId) && isValidId(mtAccId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(mtAccId) &&
+          isValidMtAccountDoc(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          userDocOwned(userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(mtAccId) &&
+          isValidMtAccountDoc(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'bankId', 'linkedAccId', 'name', 'senderId', 'last4', 'currency',
+              'openingBalance', 'accountCreatedAtMs', 'ignoredAlertTxId',
+              'sortOrder', 'updatedAt'
+            ])
+          ) &&
+          userDocOwned(userId);
+
+        allow delete: if isOwner(userId) && isValidId(mtAccId) && resource != null && existing().ownerId == request.auth.uid;
+      }
+
+      match /mtTransactions/{mtTxId} {
+        allow get: if isOwner(userId) && isValidId(mtTxId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(mtTxId) &&
+          isValidMtTransactionDoc(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          userDocOwned(userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(mtTxId) &&
+          isValidMtTransactionDoc(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'mtAccId', 'dir', 'amount', 'feeApplied', 'ts', 'dateIso',
+              'note', 'bankBalance', 'fingerprint', 'source', 'mainTxId',
+              'sortOrder', 'updatedAt'
+            ])
+          ) &&
+          userDocOwned(userId);
+
+        allow delete: if isOwner(userId) && isValidId(mtTxId) && resource != null && existing().ownerId == request.auth.uid;
+      }
+
+      match /banks/{bankId} {
+        allow get: if isOwner(userId) && isValidId(bankId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(bankId) &&
+          isValidBankDoc(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          userDocOwned(userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(bankId) &&
+          isValidBankDoc(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'builtIn', 'boundSenders', 'kwCredit', 'kwDebit',
+              'kwTransfer', 'kwPayment', 'trusted', 'confirmedCount',
+              'currency', 'bankCreatedAtMs', 'sortOrder', 'updatedAt'
+            ])
+          ) &&
+          userDocOwned(userId);
+
+        allow delete: if isOwner(userId) && isValidId(bankId) && resource != null && existing().ownerId == request.auth.uid;
+      }
+
+      match /cloudSnapshots/{snapshotId} {
+        allow get: if isOwner(userId) && isValidId(snapshotId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId) &&
+          isValidId(snapshotId) &&
+          isValidCloudSnapshotDoc(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          userDocOwned(userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(snapshotId) &&
+          isValidCloudSnapshotDoc(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'label', 'accountCount', 'txCount', 'deviceName', 'syncedAtMs', 'updatedAt'
+            ])
+          ) &&
+          userDocOwned(userId);
+
+        allow delete: if isOwner(userId) && isValidId(snapshotId) && resource != null && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

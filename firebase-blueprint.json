@@ -1,0 +1,1230 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Owner-isolated user profile, preferences, and MoneyTracker sync metadata (never stores PINs or binary attachments).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "cur": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "autoBackupMode": {
+          "type": "string",
+          "enum": ["daily", "weekly", "on_change", "off"],
+          "maxLength": 16
+        },
+        "darkMode": {
+          "type": "boolean"
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["system", "light", "dark"],
+          "maxLength": 16
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["ar", "en"],
+          "maxLength": 8
+        },
+        "hideBalances": {
+          "type": "boolean"
+        },
+        "seenM": {
+          "type": "boolean"
+        },
+        "schemaVersion": {
+          "type": "integer"
+        },
+        "balAccountOrder": {
+          "type": "array",
+          "description": "Bounded ordered list of account IDs (max 100 items)"
+        },
+        "rejectedSenderBindings": {
+          "type": "array",
+          "description": "Bounded list of rejected SMS sender binding keys (max 200 items)"
+        },
+        "mtInstalledAt": {
+          "type": "integer"
+        },
+        "mtMigratedV1": {
+          "type": "boolean"
+        },
+        "lastSyncedAt": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "cur",
+        "autoBackupMode",
+        "darkMode",
+        "lang",
+        "hideBalances",
+        "seenM",
+        "schemaVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CategoryDoc": {
+      "title": "CategoryDoc",
+      "description": "Custom or default expense/income category item belonging to a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["expense", "income"],
+          "maxLength": 16
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "kind",
+        "name",
+        "color",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuickTemplateDoc": {
+      "title": "QuickTemplateDoc",
+      "description": "Quick transaction template belonging to a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "cat": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "amount": {
+          "type": "number"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["expense", "income"],
+          "maxLength": 16
+        },
+        "accountId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "icon": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "cat",
+        "amount",
+        "type",
+        "accountId",
+        "icon",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DashSectionDoc": {
+      "title": "DashSectionDoc",
+      "description": "Dashboard section visibility and ordering configuration.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "label",
+        "visible",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AccountDoc": {
+      "title": "AccountDoc",
+      "description": "Financial account header, reconciliation baseline, and bounded category limits map.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "budget": {
+          "type": "number"
+        },
+        "carry": {
+          "type": "boolean"
+        },
+        "arch": {
+          "type": "boolean"
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "deletedAt": {
+          "type": "integer"
+        },
+        "accountType": {
+          "type": "string",
+          "enum": ["manual", "bank_wallet"],
+          "maxLength": 24
+        },
+        "bankId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "institutionId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "senderId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "last4": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "maskedIdentifier": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "smsSyncEnabled": {
+          "type": "boolean"
+        },
+        "autoReconcile": {
+          "type": "boolean"
+        },
+        "accountCreatedAtMs": {
+          "type": "integer"
+        },
+        "smsBalanceSnapshot": {
+          "type": "number"
+        },
+        "rbIsActive": {
+          "type": "boolean"
+        },
+        "rbBaselineAmount": {
+          "type": "number"
+        },
+        "rbEffectiveTimestamp": {
+          "type": "integer"
+        },
+        "rbEffectiveDate": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "rbSource": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "rbSourceFingerprint": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "limits": {
+          "type": "object",
+          "description": "Bounded map of category name to monthly budget limit (max 100 keys)"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "budget",
+        "carry",
+        "arch",
+        "deleted",
+        "accountType",
+        "last4",
+        "maskedIdentifier",
+        "smsSyncEnabled",
+        "autoReconcile",
+        "accountCreatedAtMs",
+        "rbIsActive",
+        "rbBaselineAmount",
+        "rbEffectiveTimestamp",
+        "rbEffectiveDate",
+        "rbSource",
+        "rbSourceFingerprint",
+        "limits",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TransactionDoc": {
+      "title": "TransactionDoc",
+      "description": "Individual expense, income, or transfer transaction inside an account (binary attachments stay local).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["expense", "income", "transfer"],
+          "maxLength": 16
+        },
+        "cat": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "amount": {
+          "type": "number"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "auto": {
+          "type": "integer"
+        },
+        "createdAtMs": {
+          "type": "integer"
+        },
+        "dir": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "transferScope": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "transferId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "toAcc": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "toAccId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "toAccName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "fromAcc": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "fromAccId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "fromAccName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "externalParty": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "feeTxId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "splitGroupId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "splitTotal": {
+          "type": "number"
+        },
+        "kind": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "feeApplied": {
+          "type": "number"
+        },
+        "smsFingerprint": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "smsSource": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "mtSyncId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "attachmentCount": {
+          "type": "integer"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "accountId",
+        "type",
+        "cat",
+        "amount",
+        "date",
+        "note",
+        "auto",
+        "createdAtMs",
+        "dir",
+        "transferScope",
+        "transferId",
+        "toAcc",
+        "toAccId",
+        "toAccName",
+        "fromAcc",
+        "fromAccId",
+        "fromAccName",
+        "externalParty",
+        "feeTxId",
+        "splitGroupId",
+        "feeApplied",
+        "smsFingerprint",
+        "smsSource",
+        "mtSyncId",
+        "attachmentCount",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RecurringRuleDoc": {
+      "title": "RecurringRuleDoc",
+      "description": "Monthly recurring expense/income rule attached to an account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["expense", "income"],
+          "maxLength": 16
+        },
+        "cat": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "amount": {
+          "type": "number"
+        },
+        "day": {
+          "type": "integer"
+        },
+        "last": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "accountId",
+        "type",
+        "cat",
+        "amount",
+        "day",
+        "last",
+        "note",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DebtDoc": {
+      "title": "DebtDoc",
+      "description": "Debt or receivable record under an account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["on", "for"],
+          "maxLength": 8
+        },
+        "who": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "number"
+        },
+        "paid": {
+          "type": "number"
+        },
+        "due": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "rem": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "accountId",
+        "type",
+        "who",
+        "amount",
+        "paid",
+        "due",
+        "rem",
+        "note",
+        "done",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavingsGoalDoc": {
+      "title": "SavingsGoalDoc",
+      "description": "Savings goal under an account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "target": {
+          "type": "number"
+        },
+        "saved": {
+          "type": "number"
+        },
+        "deadline": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "accountId",
+        "name",
+        "target",
+        "saved",
+        "deadline",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomerDoc": {
+      "title": "CustomerDoc",
+      "description": "Customer ledger profile under an account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "accountId",
+        "name",
+        "phone",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomerEntryDoc": {
+      "title": "CustomerEntryDoc",
+      "description": "Individual debit/credit ledger entry for a customer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["on", "for"],
+          "maxLength": 8
+        },
+        "amount": {
+          "type": "number"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "accountId",
+        "customerId",
+        "type",
+        "amount",
+        "date",
+        "note",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AutoAdjustmentDoc": {
+      "title": "AutoAdjustmentDoc",
+      "description": "Auto-reconciliation balance adjustment record under an account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "delta": {
+          "type": "number"
+        },
+        "prevBalance": {
+          "type": "number"
+        },
+        "newBalance": {
+          "type": "number"
+        },
+        "smsFingerprint": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAtMs": {
+          "type": "integer"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "accountId",
+        "date",
+        "delta",
+        "prevBalance",
+        "newBalance",
+        "smsFingerprint",
+        "reason",
+        "note",
+        "createdAtMs",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MtAccountDoc": {
+      "title": "MtAccountDoc",
+      "description": "MoneyTracker bank/wallet sub-ledger account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bankId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "linkedAccId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "senderId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "last4": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "openingBalance": {
+          "type": "number"
+        },
+        "accountCreatedAtMs": {
+          "type": "integer"
+        },
+        "ignoredAlertTxId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "bankId",
+        "name",
+        "senderId",
+        "last4",
+        "currency",
+        "openingBalance",
+        "accountCreatedAtMs",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MtTransactionDoc": {
+      "title": "MtTransactionDoc",
+      "description": "MoneyTracker bank/wallet ledger transaction.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mtAccId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "dir": {
+          "type": "string",
+          "enum": ["in", "out"],
+          "maxLength": 8
+        },
+        "amount": {
+          "type": "number"
+        },
+        "feeApplied": {
+          "type": "number"
+        },
+        "ts": {
+          "type": "integer"
+        },
+        "dateIso": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "bankBalance": {
+          "type": "number"
+        },
+        "fingerprint": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "mainTxId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "mtAccId",
+        "dir",
+        "amount",
+        "feeApplied",
+        "ts",
+        "dateIso",
+        "note",
+        "fingerprint",
+        "source",
+        "mainTxId",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BankDoc": {
+      "title": "BankDoc",
+      "description": "Custom or built-in SMS bank registry entry with bound senders and learned keywords.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "builtIn": {
+          "type": "boolean"
+        },
+        "boundSenders": {
+          "type": "array",
+          "description": "Bounded list of approved SMS sender IDs (max 20 items)"
+        },
+        "kwCredit": {
+          "type": "array",
+          "description": "Learned credit keywords (max 20 items)"
+        },
+        "kwDebit": {
+          "type": "array",
+          "description": "Learned debit keywords (max 20 items)"
+        },
+        "kwTransfer": {
+          "type": "array",
+          "description": "Learned transfer keywords (max 20 items)"
+        },
+        "kwPayment": {
+          "type": "array",
+          "description": "Learned payment keywords (max 20 items)"
+        },
+        "trusted": {
+          "type": "boolean"
+        },
+        "confirmedCount": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "bankCreatedAtMs": {
+          "type": "integer"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "builtIn",
+        "boundSenders",
+        "kwCredit",
+        "kwDebit",
+        "kwTransfer",
+        "kwPayment",
+        "trusted",
+        "confirmedCount",
+        "currency",
+        "bankCreatedAtMs",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudSnapshotDoc": {
+      "title": "CloudSnapshotDoc",
+      "description": "Metadata checkpoint for each cloud sync/backup event.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "accountCount": {
+          "type": "integer"
+        },
+        "txCount": {
+          "type": "integer"
+        },
+        "deviceName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "syncedAtMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "label",
+        "accountCount",
+        "txCount",
+        "deviceName",
+        "syncedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and financial app preferences."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/CategoryDoc" },
+      "description": "Expense and income categories owned by the user."
+    },
+    "/users/{userId}/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/QuickTemplateDoc" },
+      "description": "Quick transaction templates owned by the user."
+    },
+    "/users/{userId}/dashSections/{sectionId}": {
+      "schema": { "$ref": "#/entities/DashSectionDoc" },
+      "description": "Dashboard layout section configuration owned by the user."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/AccountDoc" },
+      "description": "Financial accounts owned by the user."
+    },
+    "/users/{userId}/accounts/{accountId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/TransactionDoc" },
+      "description": "Transactions belonging to a specific user account."
+    },
+    "/users/{userId}/accounts/{accountId}/recurringRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/RecurringRuleDoc" },
+      "description": "Recurring monthly rules belonging to a specific user account."
+    },
+    "/users/{userId}/accounts/{accountId}/debts/{debtId}": {
+      "schema": { "$ref": "#/entities/DebtDoc" },
+      "description": "Debts and receivables belonging to a specific user account."
+    },
+    "/users/{userId}/accounts/{accountId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/SavingsGoalDoc" },
+      "description": "Savings goals belonging to a specific user account."
+    },
+    "/users/{userId}/accounts/{accountId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerDoc" },
+      "description": "Customer ledger profiles belonging to a specific user account."
+    },
+    "/users/{userId}/accounts/{accountId}/customers/{customerId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/CustomerEntryDoc" },
+      "description": "Ledger entries belonging to a specific customer under a user account."
+    },
+    "/users/{userId}/accounts/{accountId}/autoAdjustments/{adjId}": {
+      "schema": { "$ref": "#/entities/AutoAdjustmentDoc" },
+      "description": "Auto-reconciliation adjustment records belonging to a specific user account."
+    },
+    "/users/{userId}/mtAccounts/{mtAccId}": {
+      "schema": { "$ref": "#/entities/MtAccountDoc" },
+      "description": "MoneyTracker bank/wallet accounts owned by the user."
+    },
+    "/users/{userId}/mtTransactions/{mtTxId}": {
+      "schema": { "$ref": "#/entities/MtTransactionDoc" },
+      "description": "MoneyTracker bank/wallet transactions owned by the user."
+    },
+    "/users/{userId}/banks/{bankId}": {
+      "schema": { "$ref": "#/entities/BankDoc" },
+      "description": "SMS bank registry entries (bound senders & learned keywords) owned by the user."
+    },
+    "/users/{userId}/cloudSnapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/CloudSnapshotDoc" },
+      "description": "Cloud sync checkpoint metadata owned by the user."
+    }
+  }
+}

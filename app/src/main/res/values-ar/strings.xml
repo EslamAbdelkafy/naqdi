@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">نقدي</string>
+    <string name="shortcut_expense_short">+ إضافة مصروف</string>
+    <string name="shortcut_expense_long">+ تسجيل مصروف جديد</string>
+    <string name="shortcut_income_short">+ إضافة دخل</string>
+    <string name="shortcut_income_long">+ تسجيل دخل جديد</string>
+    <string name="shortcut_transfer_short">تحويل سريع</string>
+    <string name="shortcut_transfer_long">تحويل مبلغ بين الحسابات</string>
+</resources>
